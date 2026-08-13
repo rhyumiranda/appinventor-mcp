@@ -4,6 +4,9 @@
   "description": "Native messaging host for MIT App Inventor MCP Bridge",
   "main": "index.js",
   "type": "module",
+  "bin": {
+    "appinventor-axi": "./bin/appinventor-axi.js"
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
