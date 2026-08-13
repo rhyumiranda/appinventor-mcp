@@ -4,6 +4,7 @@ import { handleMessage } from '../lib/mcp-handler.js';
 import { createInterface } from 'readline';
 import { WebSocketServer, WebSocket } from 'ws';
 import { randomUUID } from 'crypto';
+import { startControlServer } from './lib/control-socket.js';
 
 const WS_PORT = 8765;
 const stdout = process.stdout;
@@ -259,6 +260,11 @@ attachConnectionHandler(wss);
 
 wss.on('listening', () => {
   stderr.write(`MCP Bridge WS server on port ${WS_PORT}\n`);
+  // Expose the axi control socket for the appinventor-axi CLI, bound to this
+  // primary bridge so the CLI shares the same extension connection. Best-effort:
+  // a failure to bind (e.g. a daemon already owns it) must not affect MCP.
+  startControlServer({ callTool: toolExecutor, connectionCount: () => extensionSockets().length })
+    .catch((err) => stderr.write(`Control socket unavailable: ${err.message}\n`));
   startStdioReadline(wss);
 });
 

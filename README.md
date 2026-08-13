@@ -1,100 +1,84 @@
-# MIT App Inventor MCP Bridge
+# 📱 appinventor-axi
 
-> Build Android apps with AI. No drag-and-drop required.
+**Build Android apps by telling your AI what you want.** It drives [MIT App Inventor](https://appinventor.mit.edu) for you — adds the screens, buttons, and logic — so what took 30 minutes of dragging and dropping takes seconds.
 
-A Chrome extension that exposes MIT App Inventor's internal APIs as an [MCP](https://modelcontextprotocol.io) server. AI agents like Claude Code send structured tool calls; the extension translates them into live JS injections inside App Inventor.
+Point your AI coding assistant (Claude Code, Cursor, and friends) at your App Inventor project and describe the app in plain English. `appinventor-axi` is the tool that lets the assistant actually do the work in the live editor, fast and cheaply, instead of guessing.
 
-**Result:** What takes 30+ minutes of manual drag-and-drop takes seconds with natural language.
+MIT-licensed. Local-first. Runs against your own browser — nothing leaves your machine.
 
-https://github.com/user-attachments/assets/placeholder-demo.mp4
+```sh
+$ appinventor-axi
+appinventor-axi — MIT App Inventor bridge
 
-## How It Works
-
-```
-Claude Code (or any MCP client)
-    | stdio (JSON-RPC 2.0)
-    v
-Native Messaging Host (Node.js)        <- extension/host/
-    | WebSocket (localhost:8765)
-    v
-Background Service Worker               <- extension/background.js
-    | chrome.tabs.sendMessage
-    v
-Content Script                          <- extension/content.js
-    | window.postMessage
-    v
-Page Bridge (MAIN world)               <- extension/page-bridge.js
-    | Direct JS execution
-    v
-MIT App Inventor (GWT + Blockly)
+project: DemoApp (12)
+screen: Screen1
+components: 2
+blockWarnings: 0
+help:
+  appinventor-axi tree — list components
+  appinventor-axi add Button:Btn1 — add a component
+  appinventor-axi blocks — inspect blocks
+  appinventor-axi help — all commands
 ```
 
-Content scripts can't access page globals. The page-bridge is injected into the MAIN world to reach `BlocklyPanel_*`, `Blockly.*`, and GWT-RPC internals.
+## The problem
 
-## Features
+Ask an AI to build an App Inventor app today and it struggles. App Inventor is a drag-and-drop editor with no real way in — so the assistant can't just use it. Wire up the developer bridge and a new problem shows up: every small step floods the AI with noise. It asks where a button is and gets back a wall of data; it wants three facts and has to make three separate trips. That's slow, it runs up the bill, and the assistant loses the thread — editing the wrong screen, missing a broken block.
 
-- **15 MCP tools** -- read project state, add components, inject blocks, manage workspace
-- **6 MCP resources** -- component catalog, block types, format specs, agent guide
-- **107 component types** with full property/event/method schemas
-- **147 tests** across 18 test files
+You wanted an app. You got a confused assistant burning tokens.
 
-### Tools
+## The solution
 
-| Category | Tool | Description |
-|----------|------|-------------|
-| **Read** | `get_project_info` | Project ID, name, editor state, active screen |
-| | `get_component_tree` | Full SCM component hierarchy |
-| | `get_component_schema` | Properties, events, methods for a component type |
-| | `get_all_component_types` | Complete 107-component catalog |
-| | `get_blocks` | Blockly workspace as XML or summary |
-| | `get_block_diagnostics` | Warnings, orphaned blocks, counts |
-| | `search_components` | Keyword search across component types |
-| **Write** | `add_components` | Batch-add UI components (save2 + reload) |
-| | `update_component_properties` | Modify existing component props |
-| | `remove_components` | Delete components from screen |
-| | `add_blocks` | Inject blocks (XML or structured descriptions) |
-| | `clear_blocks` | Remove blocks from workspace |
-| | `modify_block` | Change field values on existing blocks |
-| **Workspace** | `reload_designer` | Force page reload after changes |
-| | `undo` / `redo` | Workspace undo/redo |
+appinventor-axi gives the assistant a clean set of commands and short, readable answers:
 
-## Installation
+- **Talk, don't drag.** "Add a login screen with an email field and a button" becomes real components on the canvas.
+- **One glance, full picture.** A single command shows the project — screens, components, and any broken blocks — so the AI always knows where it is.
+- **Short answers, fewer steps.** It asks for exactly what it needs and gets a tidy reply back, so it finishes faster and spends fewer tokens.
+- **Nothing to babysit.** Batch several changes at once and the editor saves and refreshes itself.
+- **Every reply points to the next move**, so the assistant keeps momentum instead of guessing.
 
-### Prerequisites
+## Before & after
 
-- Node.js 18+
-- Chrome or Chromium-based browser (Arc, Edge, etc.)
-- An MCP client -- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | [Cursor](https://cursor.com) | [Windsurf](https://codeium.com/windsurf) | [Cline](https://github.com/cline/cline) | [Continue](https://continue.dev) | [Zed](https://zed.dev) | [OpenCode](https://github.com/opencode-ai/opencode) | or any MCP-compatible agent
+| | Without appinventor-axi | With appinventor-axi |
+|---|---|---|
+| **Building** | you drag every button by hand | describe it in plain English |
+| **What the AI sees** | a wall of raw data, or nothing useful | one tidy snapshot of the project |
+| **Speed** | many slow round-trips | one-shot commands |
+| **Running cost** | tokens burned on noise | short answers, fewer steps |
+| **Staying on track** | edits the wrong screen, misses broken blocks | always knows the current state |
 
-### 1. Install dependencies
+## Requirements
 
-```bash
-cd extension/host
-npm install
+- Node ≥ 18.
+- Chrome (or Chromium: Arc, Edge) with the **bridge extension loaded** (`chrome://extensions` → Developer Mode → Load unpacked → `extension/`).
+- App Inventor open at [ai2.appinventor.mit.edu](https://ai2.appinventor.mit.edu) — this drives that live tab; there's no offline mode. No manual setup step: the bridge auto-establishes the session on first use.
+
+## Install
+
+```sh
+git clone https://github.com/rhyumiranda/appinventor-mcp.git
+cd appinventor-mcp/extension/host && npm install
+node bin/appinventor-axi.js <command>     # run directly
+# or put `appinventor-axi` on PATH:
+npm link
 ```
 
-### 2. Load the extension
+The CLI talks to a local **bridge daemon** that owns the WebSocket the extension connects to (`localhost:8765`) and relays into the browser tab. The daemon **auto-starts** on the first command — no native-messaging registration, no MCP client config needed for the CLI path. Override the socket with `APPINVENTOR_AXI_SOCK`.
 
-1. Go to `chrome://extensions`
-2. Enable **Developer Mode**
-3. Click **Load unpacked** -> select the `extension/` folder
-4. Copy the extension ID
+### As an agent skill
 
-### 3. Register native messaging host
+appinventor-axi ships a [`SKILL.md`](extension/host/axi/skills/appinventor-axi/SKILL.md), so agents (Claude Code, Codex, OpenCode) install it and reach for it automatically on any App Inventor task:
 
-```bash
-./extension/host/install.sh    # macOS/Linux (handles Chrome + Arc)
-extension\host\install.bat     # Windows
+```sh
+npx skills add rhyumiranda/appinventor-mcp --skill appinventor-axi -g
 ```
 
-Update `allowed_origins` in the generated manifest with your extension ID from step 2.
-
-### 4. Configure your MCP client
+The skill name is `appinventor-axi`. It's ambient (`user-invocable: false`) — not a `/slash` command; the agent activates it from its description whenever a task touches a connected App Inventor tab. Optionally run `appinventor-axi setup hooks` to show the dashboard at the start of each session.
 
 <details>
-<summary><strong>Claude Code</strong></summary>
+<summary><strong>Prefer the raw MCP server?</strong></summary>
 
-Add to `~/.claude.json` under `mcpServers`:
+The same bridge speaks standard MCP over stdio (JSON-RPC 2.0, protocol `2024-11-05`). Point any MCP client at it — e.g. Claude Code `~/.claude.json`:
 
 ```json
 {
@@ -106,206 +90,102 @@ Add to `~/.claude.json` under `mcpServers`:
 }
 ```
 
-Restart Claude Code.
+The MCP host and the axi daemon share the same bridge core, so the control socket works while the MCP server runs too.
 
 </details>
 
-<details>
-<summary><strong>Cursor</strong></summary>
-
-Add to `~/.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "appinventor": {
-      "command": "node",
-      "args": ["/absolute/path/to/extension/host/index.js"]
-    }
-  }
-}
-```
-
-Restart Cursor.
-
-</details>
-
-<details>
-<summary><strong>Windsurf</strong></summary>
-
-Add to `~/.codeium/windsurf/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "appinventor": {
-      "command": "node",
-      "args": ["/absolute/path/to/extension/host/index.js"]
-    }
-  }
-}
-```
-
-Restart Windsurf.
-
-</details>
-
-<details>
-<summary><strong>Cline (VS Code)</strong></summary>
-
-Open Cline settings in VS Code, go to **MCP Servers**, click **Add Server**, and enter:
-
-- **Name:** `appinventor`
-- **Command:** `node`
-- **Args:** `/absolute/path/to/extension/host/index.js`
-
-Or edit `~/.vscode/cline_mcp_settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "appinventor": {
-      "command": "node",
-      "args": ["/absolute/path/to/extension/host/index.js"]
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Continue (VS Code / JetBrains)</strong></summary>
-
-Add to `~/.continue/config.json`:
-
-```json
-{
-  "mcpServers": [
-    {
-      "name": "appinventor",
-      "command": "node",
-      "args": ["/absolute/path/to/extension/host/index.js"]
-    }
-  ]
-}
-```
-
-</details>
-
-<details>
-<summary><strong>Zed</strong></summary>
-
-Add to Zed settings (`settings.json`):
-
-```json
-{
-  "context_servers": {
-    "appinventor": {
-      "command": {
-        "path": "node",
-        "args": ["/absolute/path/to/extension/host/index.js"]
-      }
-    }
-  }
-}
-```
-
-</details>
-
-<details>
-<summary><strong>OpenCode</strong></summary>
-
-Add to `~/.config/opencode/config.toml`:
-
-```toml
-[mcp.appinventor]
-command = "node"
-args = ["/absolute/path/to/extension/host/index.js"]
-```
-
-</details>
-
-<details>
-<summary><strong>Any MCP Client</strong></summary>
-
-The server speaks standard MCP over stdio (JSON-RPC 2.0, protocol version `2024-11-05`). Point your client at:
+## Commands
 
 ```
-command: node
-args:    /absolute/path/to/extension/host/index.js
+appinventor-axi                    dashboard: project, screen, component count, warnings
+project                            project id, name, screen, editor state
+tree [screen] [--fields a,b]       component tree as TOON (name,type,parent)
+schema <Type> [--full]             properties/events/methods of a component type
+types [--category <c>]             all component types, grouped by category
+search <query>                     find component types by keyword
+blocks [--xml] [--full]            blocks summary, or raw XML with --xml
+diagnostics                        block warnings, orphans, counts
+add <Type:Name[:Parent]> ...       add components (auto-saves + reloads)
+set <Name> key=value ...           set component properties
+rm <Name> ...                      remove components
+block add --xml <x> | --file <p>   inject blocks
+block clear [--ids a,b]            clear blocks (all, or by id)
+block modify <id> <field> <value>  change a block field
+screenshot [--area <sel>]          capture the editor
+reload | undo | redo               workspace controls
+daemon status | start              inspect / start the bridge daemon
+setup hooks                        install the SessionStart dashboard hook
 ```
 
-</details>
+Run `appinventor-axi <command> --help` for per-command usage. Add `--json` to any command for the raw tool result instead of TOON. Exit codes: `0` success, `1` runtime error (extension offline, tool failure), `2` usage error (bad command/flag).
 
-## Usage
+```sh
+$ appinventor-axi tree
+components[3]{name,type,parent}:
+  Screen1,Form,
+  Btn1,Button,Screen1
+  Lbl1,Label,Screen1
+help:
+  appinventor-axi schema <Type> — inspect a component type
+  appinventor-axi set <Name> key=value — change a property
+```
 
-1. Open a project at [ai2a.appinventor.mit.edu](https://ai2a.appinventor.mit.edu)
-2. Start building — no manual edit needed. Claude automatically force-touches the component tree to establish the MCP connection:
+## Benchmarks
+
+App Inventor–specific token benchmarks aren't measured yet — they need a live project plus a harness like penpot-axi's `scripts/bench.mjs`, which is on the roadmap. The savings come from the same AXI mechanics measured elsewhere: TOON encoding, 3–4 default fields, inline aggregates, and one dashboard call standing in for several reads.
+
+On the published [AXI benchmark](https://axi.md), the sibling **gh-axi** posts 100% task success at **$0.050/task** versus the GitHub MCP's 87% at **$0.148** — 66% cheaper with half the turns, against the very CLI it wraps. This measures the pattern, not App Inventor directly; treat it as the mechanism, not a promise of exact numbers here.
+
+## `--json` — the escape hatch
+
+TOON is the default because it's compact, but any command will hand back the raw tool result with `--json` when you need every field or want to pipe into `jq`:
+
+```sh
+appinventor-axi project --json
+appinventor-axi tree --json | jq '.scm.Properties.$Components'
+```
+
+Writes go through the named mutations — `add`, `set`, `rm`, and `block add|clear|modify` — each of which saves via GWT-RPC `save2` and reloads the designer. Batch related changes into one call to amortize the reload.
+
+## How it works
 
 ```
-You: "Add a Button and Label to Screen1"
-Claude: [calls add_components] -> Components added, page reloading...
+agent → appinventor-axi (CLI) → control socket → bridge daemon → WebSocket :8765 → extension → App Inventor
+                                  ~/.appinventor-axi/control.sock   (owns WS)      (MAIN world)   (GWT + Blockly)
 
-You: "When Button1 is clicked, set Label1 text to 'Hello World'"
-Claude: [calls add_blocks] -> Event handler injected
+MCP client (optional) ────────── stdio ───────────────────────────▶ same bridge core
 ```
+
+- `extension/host/lib/bridge.js` — `createBridge()` owns the WebSocket server the extension connects to and exposes `callTool(name, params)`. Both `index.js` (MCP stdio) and `daemon.js` (the CLI's bridge) mount it, so the CLI reuses whichever bridge is already running or auto-spawns a daemon.
+- `extension/host/axi/` — the CLI: TOON encoder, argument parser, command table, formatters, daemon lifecycle. Content scripts can't reach page globals, so `extension/page-bridge.js` runs in the MAIN world to touch `BlocklyPanel_*`, `Blockly.*`, and GWT-RPC internals.
+
+See [`extension/host/axi/README.md`](extension/host/axi/README.md) for implementation notes and [`SKILL.md`](extension/host/axi/skills/appinventor-axi/SKILL.md) for the agent-facing contract.
 
 ## Development
 
-### Running Tests
-
-```bash
-cd extension
-npm install
-npm test                 # 147 tests
-npm run test:coverage    # with coverage report
+```sh
+cd extension && npm install
+npx vitest run            # 184 tests: bridge relay, control socket, TOON, args, formatting, e2e
+npx vitest run --coverage
 ```
 
-Coverage thresholds: 80% on branches, functions, lines, statements.
-
-### Project Structure
-
-```
-extension/
-  manifest.json          # MV3 manifest
-  background.js          # Service worker (WS bridge, auto-reconnect)
-  content.js             # Content script (message relay, session cache)
-  page-bridge.js         # MAIN world script (GWT/Blockly access)
-  host/
-    index.js             # MCP server (stdio + WebSocket)
-    install.sh           # Native messaging host installer
-    package.json
-  lib/
-    mcp-handler.js       # MCP protocol parsing/routing
-    tool-handlers.js     # Tool implementations
-    scm-builder.js       # SCM JSON tree builder
-    gwt-rpc.js           # GWT-RPC request builder
-    bky-builder.js       # BKY XML generator
-    validators.js        # Input validation
-__tests__/               # 18 test files
-```
-
-### Methodology
-
-TDD (Red -> Green -> Refactor). No production code without a failing test first.
+The end-to-end test spins up a real daemon, connects a fake extension over WebSocket, and drives the CLI through the control socket — the closest match to real usage without a browser. TDD throughout (Red → Green → Refactor).
 
 ## Troubleshooting
 
 | Problem | Fix |
-|---------|-----|
-| `Chrome extension not connected` | Check service worker console for `Connected to host`. Verify host is running: `lsof -i :8765` |
-| `Session params not captured` | Claude will force-touch the component tree automatically. If it still fails, try switching to Designer view |
-| `save2 failed with status 500` | Refresh App Inventor tab, make a manual edit to re-capture session params |
-| `Blockly workspace not available` | Switch to Blocks editor view |
-| `Extension request timed out` | Page may have reloaded mid-request -- retry |
+|---|---|
+| `extension_disconnected` | Open App Inventor in Chrome with the extension enabled; check the service worker shows `Connected`. Verify the daemon: `appinventor-axi daemon status`. |
+| Session not established | The bridge auto-establishes on first use. If a call still fails, switch to the Designer view and retry. |
+| `save2 failed` (401/403/500) | Your App Inventor session expired — refresh the tab and sign in again. |
+| `blocks` empty / workspace missing | Switch to the Blocks editor view. |
+| `timeout` | The page may have reloaded mid-request — retry. |
 
-## Known Limitations
+## Known limitations
 
-- Page reloads after component changes (~3s) -- batch changes to minimize reloads
-- Screenshot tool not yet implemented
-- No official App Inventor API exists -- relies on reverse-engineered GWT-RPC and Blockly internals
+- The designer reloads after component changes (~3s) — batch related changes into one command to minimize reloads.
+- No official App Inventor API exists — this relies on reverse-engineered GWT-RPC and Blockly internals, so App Inventor UI changes can break it.
 
 ## License
 
-MIT
+MIT © Rhyu Miranda
