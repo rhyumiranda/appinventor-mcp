@@ -1,14 +1,24 @@
-# appinventor-axi
+<h1 align="center">appinventor-axi</h1>
 
-Drive a live [MIT App Inventor](https://appinventor.mit.edu) project from an AI coding agent or the command line. `appinventor-axi` reads the project, changes components, edits blocks, and reports warnings through a local Chrome extension bridge.
+<p align="center">
+  Build a live MIT App Inventor project from your coding agent.
+</p>
 
-It is useful when an agent needs to build an App Inventor screen without manually dragging components in the browser.
+<p align="center">
+  <a href="https://github.com/rhyumiranda/appinventor-mcp/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/rhyumiranda/appinventor-mcp" alt="MIT License">
+  </a>
+</p>
 
-**Requirements:** Node.js 18+, Chrome or another Chromium browser, and an App Inventor project open at [ai2.appinventor.mit.edu](https://ai2.appinventor.mit.edu).
+`appinventor-axi` connects an AI coding agent or shell to the App Inventor tab already open in your browser. Read the project, inspect components and blocks, make focused changes, then check warnings without manually dragging every piece in the editor.
 
-## Quick start
+It is a local bridge: the CLI talks to a local daemon, which relays commands to the installed Chrome extension and the live App Inventor editor.
 
-Clone the repository and install the CLI dependencies:
+## Start here
+
+**You need:** Node.js 18+, a Chromium browser, the unpacked extension, and an App Inventor project open at [ai2.appinventor.mit.edu](https://ai2.appinventor.mit.edu).
+
+### 1. Install the CLI
 
 ```sh
 git clone https://github.com/rhyumiranda/appinventor-mcp.git
@@ -17,72 +27,89 @@ npm install
 npm link
 ```
 
-Load the browser extension once:
+`npm link` makes `appinventor-axi` available on your shell path. To run it without linking, use `node bin/appinventor-axi.js <command>` from `extension/host`.
+
+### 2. Connect App Inventor
 
 1. Open `chrome://extensions`.
-2. Enable **Developer mode**.
+2. Turn on **Developer mode**.
 3. Choose **Load unpacked** and select this repository's `extension/` directory.
-4. Open an App Inventor project in the same browser.
+4. Open your App Inventor project in that browser.
 
-Then inspect the connected project:
+### 3. See the project, then change it
 
 ```sh
+# Snapshot the connected project: active screen, component count, and warnings.
 appinventor-axi
+
+# Read the component hierarchy before editing it.
 appinventor-axi tree
-```
 
-The first command starts the local bridge daemon when needed. A connected project produces a compact dashboard with its project name, active screen, component count, and block-warning count. `tree` then lists the current component hierarchy.
-
-To make a change, use an explicit mutation command. This adds a button to the active screen and reloads the App Inventor designer:
-
-```sh
+# Make a live change to the active screen.
 appinventor-axi add Button:Btn1
 ```
 
-## What it does
+The first command starts the bridge daemon when needed. When the extension is connected, the dashboard confirms the project name, active screen, component count, and block-warning count. Component mutations save through App Inventor and reload the designer.
 
-The CLI is an agent-friendly layer over the same bridge exposed through MCP. Its default output is TOON, a compact table format, and successful responses include suggested next commands.
+## The workflow
 
-| Need | Command |
-| --- | --- |
-| See project state | `appinventor-axi` or `appinventor-axi project` |
-| List components | `appinventor-axi tree [screen]` |
-| Find a component | `appinventor-axi search <query>` |
-| Inspect a component API | `appinventor-axi schema <Type>` |
-| Add, change, or remove components | `add`, `set`, `rm` |
-| Inspect or edit blocks | `blocks`, `diagnostics`, `block add|clear|modify` |
-| Capture the editor | `screenshot [--area <selector>]` |
+App Inventor remains the source of truth. `appinventor-axi` gives an agent a small, readable control surface around that live project:
 
-Run `appinventor-axi help` for the full command list, or `appinventor-axi <command> --help` for command-specific syntax. Add `--json` to return the raw bridge result instead of TOON.
+```text
+inspect -> choose components or blocks -> make one focused change -> verify
+```
 
-Examples:
+Batch related component changes in one command where possible. Each component mutation triggers a designer reload.
+
+| Goal | Command | Effect |
+| --- | --- | --- |
+| Get oriented | `appinventor-axi` or `project` | Reads live project state |
+| Inspect the UI | `tree [screen]` | Lists the component hierarchy |
+| Find a component | `search <query>` | Searches the component catalog |
+| Understand a component | `schema <Type>` | Shows properties, events, and methods |
+| Add components | `add <Type:Name> ...` | Saves and reloads the designer |
+| Change component properties | `set <Name> key=value ...` | Saves and reloads the designer |
+| Remove components | `rm <Name> ...` | Saves and reloads the designer |
+| Inspect blocks | `blocks` or `diagnostics` | Reads blocks and warnings |
+| Edit blocks | `block add|clear|modify` | Changes the current block workspace |
+| Capture the editor | `screenshot [--area <selector>]` | Returns a base64 screenshot |
+
+The default output is TOON, a compact table format suited to agents. Add `--json` to any command for the raw bridge result. Run `appinventor-axi help` for all commands or `appinventor-axi <command> --help` for exact syntax.
+
+### A small real flow
 
 ```sh
-# Add a layout and a nested button in one save/reload cycle.
+# Add a layout and a button inside it in one reload cycle.
 appinventor-axi add HorizontalArrangement:Row1 Button:Go:Row1
 
-# Set multiple properties on a component.
+# Set the button's properties.
 appinventor-axi set Go Text=Start Enabled=true
 
-# Check the current block workspace before or after a change.
+# Check block health after wiring behavior in the editor or through the bridge.
 appinventor-axi diagnostics
 ```
 
-## Use with an agent
+## Choose an interface
 
-This repository includes an ambient `appinventor-axi` skill for coding agents. After installing the CLI above, install that skill globally:
+| Interface | Use it when | Setup |
+| --- | --- | --- |
+| CLI | You or an agent can run shell commands | Follow the quick start above |
+| Agent skill | Your coding agent supports the `skills` CLI | Install the skill after the CLI |
+| MCP server | Your client needs MCP over standard input/output | Point the client at `extension/host/index.js` |
+
+### Agent skill
+
+This repository includes an ambient `appinventor-axi` skill. After installing the CLI, install the skill globally:
 
 ```sh
 npx skills add rhyumiranda/appinventor-mcp --skill appinventor-axi -g
 ```
 
-The skill tells a compatible agent to use `appinventor-axi` whenever it works on a connected App Inventor project. The exact agent support depends on the installed `skills` CLI configuration.
+The skill directs compatible agents to use `appinventor-axi` for connected App Inventor work. For Claude Code, `appinventor-axi setup hooks` can add the live dashboard to new sessions.
 
-For Claude Code, `appinventor-axi setup hooks` can add a SessionStart hook that places the live project dashboard into new sessions.
+### Raw MCP server
 
-## Raw MCP server
-
-The CLI is the recommended interface, but the same bridge can also run as an MCP server over standard input/output. Configure an MCP client to launch `extension/host/index.js` with Node:
+The CLI and MCP server share the same local bridge. Configure an MCP client to start the host with Node:
 
 ```json
 {
@@ -95,41 +122,48 @@ The CLI is the recommended interface, but the same bridge can also run as an MCP
 }
 ```
 
-The MCP server and CLI share the local bridge. Keep App Inventor open with the extension enabled before calling either interface.
+Keep App Inventor open with the extension enabled before using either interface.
 
-## How it works
+## Connection model
 
 ```text
-agent or shell -> appinventor-axi -> local control socket -> bridge daemon
-                                                        -> WebSocket :8765
-                                                        -> Chrome extension
-                                                        -> App Inventor
+agent or shell
+      |
+      v
+appinventor-axi ----- local control socket ----- bridge daemon
+                                                      |
+                                                      v
+                                               WebSocket :8765
+                                                      |
+                                                      v
+                                             Chrome extension
+                                                      |
+                                                      v
+                                               App Inventor
 
-MCP client -> stdio -> same bridge core
+MCP client -- stdio --------------------------------> same bridge core
 ```
 
-The extension runs a page bridge in the browser's main world, where it can work with App Inventor's GWT and Blockly internals. The local daemon relays only between the CLI and browser extension; App Inventor saves project changes through its normal editor flow.
+The page bridge runs in the browser's main world to work with App Inventor's GWT and Blockly internals. The local daemon relays between the CLI and extension; App Inventor continues to save changes through its normal editor flow.
 
 ## Troubleshooting
 
 | Message or symptom | What to do |
 | --- | --- |
-| `extension_disconnected` | Open App Inventor in Chrome and confirm the unpacked extension is enabled. Then run `appinventor-axi project`. |
+| `extension_disconnected` | Open App Inventor in Chrome, confirm the unpacked extension is enabled, then run `appinventor-axi project`. |
 | `session_expired` or a save error | Refresh the App Inventor tab and sign in again. |
 | Empty blocks or workspace error | Switch the App Inventor tab to the Blocks editor. |
-| `timeout` | The page may have reloaded during the call; retry after the App Inventor tab is ready. |
+| `timeout` | Let the page finish reloading, then retry. |
 
-Component mutations save through App Inventor and reload the designer. Batch related changes into one `add`, `set`, or `rm` command to avoid repeated reloads.
+## Limits
 
-## Limitations
-
-- This is an integration with App Inventor's internal GWT and Blockly behavior, not an official App Inventor API. Changes to the App Inventor editor can break it.
-- It controls a live browser tab; it does not provide an offline App Inventor editor.
-- Block operations require the relevant project and screen to be open in App Inventor.
+- This is not an official App Inventor API. It depends on internal GWT and Blockly behavior, which App Inventor updates can change.
+- It controls a live browser tab. It is not an offline App Inventor editor.
+- Block operations need the intended project and screen open in App Inventor.
 
 ## Development
 
-After installing the host dependencies, run the test suite from `extension/`:
+After installing the host dependencies, run the tests from `extension/`:
 
 ```sh
 cd extension
@@ -138,4 +172,4 @@ npm test
 
 ## License
 
-[MIT](LICENSE) © Rhyu Miranda
+[MIT](LICENSE) Copyright 2026 Rhyu Miranda
